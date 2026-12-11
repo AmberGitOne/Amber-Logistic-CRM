@@ -1,0 +1,709 @@
+// Logistics AI-CRM — Prisma schema
+// Database: PostgreSQL (Supabase)
+// Multi-tenant: every row belongs to one Organization (the client company
+// that pays for the monthly subscription). Users are seeded manually by us
+// — there is no public sign-up, no "forgot password" self-service flow.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth / Tenancy
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  DEVELOPER_ADMIN
+  SALES
+  OPERATIONS
+  ACCOUNTS
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Company profile / workspace settings (Settings page)
+  gstin                      String?
+  primaryPort                String?
+  defaultMarginPercent       Int?    @default(12)
+  detentionAlertHours        Int?    @default(24)
+  churnAlertThresholdPercent Int?    @default(20)
+
+  users               User[]
+  customers           Customer[]
+  quotations          Quotation[]
+  shipments           Shipment[]
+  podRecords          PodRecord[]
+  detentionCases      DetentionCase[]
+  carrierAudits       CarrierInvoiceAudit[]
+  activityItems       ActivityItem[]
+  gmailAccount        GmailAccount?
+  emailThreads        EmailThread[]
+  integrationConfigs  IntegrationConfig[]
+  rateCards           RateCard[]
+  aiQuotationRequests AiQuotationRequest[]
+  quotationSettings   QuotationSettings?
+
+  @@map("organizations")
+}
+
+/// Per-organization template for the quotation PDF (Settings → Quotation
+/// Settings). Every field is optional so the PDF still renders with sensible
+/// defaults before anything is filled in.
+model QuotationSettings {
+  id             String       @id @default(cuid())
+  organizationId String       @unique
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  /// PNG/JPEG logo as a base64 data URL (validated to a small size on save).
+  logoDataUrl   String?  @db.Text
+  tagline       String?
+  addressLines  String?  @db.Text
+  phone         String?
+  email         String?
+  website       String?
+  /// Prefix for the quotation number, e.g. "AMB/Q" -> "AMB/Q/26-27/0001".
+  quotePrefix   String   @default("Q")
+  validityDays  Int      @default(15)
+  /// 0 hides the tax line entirely; otherwise GST is added on the subtotal.
+  gstPercent    Int      @default(0)
+  taxLabel      String   @default("GST")
+  signatoryName  String?
+  signatoryTitle String?
+  /// Signature image (PNG/JPEG data URL) placed above the signatory name on quotations.
+  signatureDataUrl String? @db.Text
+  accentColor   String   @default("#E8772E")
+  bankDetails   String?  @db.Text
+  termsText     String?  @db.Text
+  notesText     String?  @db.Text
+  footerText    String?  @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("quotation_settings")
+}
+
+/// Seeded directly by us (no self-registration). Each client company gets
+/// one or more of these with a username + bcrypt password hash.
+model User {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  username     String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole @default(ADMIN)
+  isActive     Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Enums shared with the frontend's lib/types.ts
+// ---------------------------------------------------------------------------
+
+enum QuotationStatus {
+  AI_DRAFTING
+  PENDING_APPROVAL
+  SENT
+  WON
+  LOST
+}
+
+enum Channel {
+  EMAIL
+  WHATSAPP
+}
+
+enum ContainerType {
+  FT20
+  FT40
+  FT40_HC
+}
+
+enum ShipmentMode {
+  SEA
+  AIR
+  ROAD
+}
+
+enum ShipmentMilestone {
+  BOOKED
+  PICKED_UP
+  CUSTOMS_CLEARED
+  VESSEL_DEPARTED
+  IN_TRANSIT
+  ARRIVED_PORT
+  DELIVERED
+}
+
+enum PodStatus {
+  AWAITING_PHOTO
+  PROCESSING_OCR
+  NEEDS_RETAKE
+  VERIFIED
+  INVOICED
+}
+
+enum DetentionStatus {
+  WITHIN_FREE_TIME
+  ALERT_SENT
+  CHARGE_LOGGED
+  CUSTOMER_APPROVED
+  INVOICED
+  DISPUTED
+}
+
+enum AuditFlag {
+  HANDLING
+  DETENTION
+  PORT_FEE
+  FX
+  NONE
+}
+
+enum AuditStatus {
+  PENDING_REVIEW
+  APPROVED
+  DISPUTED
+}
+
+enum ChurnRisk {
+  HEALTHY
+  WATCH
+  AT_RISK
+  CRITICAL
+}
+
+enum CustomerTier {
+  ENTERPRISE
+  MID_MARKET
+  SMB
+}
+
+enum ActivityType {
+  QUOTATION
+  POD
+  DETENTION
+  AUDIT
+  TRACKING
+  CHURN
+}
+
+// ---------------------------------------------------------------------------
+// Module 6: Customer & Churn Alerts (USP 2)
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  name           String
+  tier           CustomerTier @default(MID_MARKET)
+  accountOwner   String
+  baselineVolume Int
+  currentVolume  Int
+  changePercent  Int
+  risk           ChurnRisk    @default(HEALTHY)
+  lastContact    DateTime
+  monthlyRevenue Int
+  openComplaints Int          @default(0)
+
+  weeklyVolumes  WeeklyVolume[]
+  quotations     Quotation[]
+  shipments      Shipment[]
+  podRecords     PodRecord[]
+  detentionCases DetentionCase[]
+  carrierAudits  CarrierInvoiceAudit[]
+  emailThreads   EmailThread[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("customers")
+}
+
+model WeeklyVolume {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  week       String
+  shipments  Int
+
+  @@map("weekly_volumes")
+}
+
+// ---------------------------------------------------------------------------
+// Module 1: AI Freight Quotation (USP 1)
+// ---------------------------------------------------------------------------
+
+model Quotation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  enquiryRef         String          @unique
+  customerName       String
+  channel            Channel
+  origin             String
+  destination        String
+  containers         Int
+  containerType      ContainerType
+  cargo              String
+  receivedAt         DateTime
+  status             QuotationStatus @default(AI_DRAFTING)
+  aiConfidence       Int
+  baseRate           Int
+  fuelSurcharge      Int
+  portCharges        Int
+  margin             Int
+  totalQuote         Int
+  respondTimeMinutes Int?
+  competitorBeatUs   Boolean         @default(false)
+  salesRep           String
+
+  /// Set when this quotation was auto-drafted by the Gemini email-to-quote
+  /// pipeline instead of created manually.
+  aiQuotationRequest AiQuotationRequest?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("quotations")
+}
+
+// ---------------------------------------------------------------------------
+// Module 8: Rate Card (reference pricing used by the AI quotation engine)
+// ---------------------------------------------------------------------------
+
+/// One pricing rule per (lane, mode, container type [, carrier]). The AI
+/// quotation engine matches an extracted enquiry against these rows (falling
+/// back to the closest/most general match) to compute a quote automatically.
+/// Also usable later for manual quote building.
+model RateCard {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  /// Free-text origin/destination, matched case-insensitively with partial
+  /// matching (e.g. "Mumbai" matches "Mumbai (Nhava Sheva)"). Use "ANY" for
+  /// a catch-all default row.
+  origin        String
+  destination   String
+  mode          ShipmentMode   @default(SEA)
+  /// Null for modes where container type doesn't apply (e.g. AIR by weight,
+  /// ROAD by truck load).
+  containerType ContainerType?
+  carrier       String?
+
+  /// Base freight rate per container/shipment in the org's base currency.
+  baseRate             Int
+  /// Fuel surcharge, expressed as a percentage of baseRate (e.g. 12 = 12%).
+  fuelSurchargePercent Int    @default(10)
+  /// Flat port/terminal handling charges per container/shipment.
+  portCharges          Int    @default(0)
+  /// Profit margin, expressed as a percentage applied on top of
+  /// (baseRate + fuelSurcharge + portCharges).
+  marginPercent        Int    @default(12)
+  currency             String @default("INR")
+
+  /// Optional volume tiering — row only applies when the enquiry's
+  /// container/shipment count falls within [minUnits, maxUnits].
+  minUnits Int?
+  maxUnits Int?
+
+  /// Typical transit time for this lane, shown on the generated quote.
+  transitDays Int?
+  /// Optional validity window; rows outside this window are ignored by the
+  /// matching engine. Null means "always valid".
+  validFrom   DateTime?
+  validTo     DateTime?
+
+  isActive Boolean @default(true)
+  notes    String? @db.Text
+
+  aiQuotationRequests AiQuotationRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, origin, destination, mode])
+  @@map("rate_cards")
+}
+
+// ---------------------------------------------------------------------------
+// Module 9: AI Email → Quotation pipeline
+// ---------------------------------------------------------------------------
+
+enum AiQuotationStatus {
+  /// Queued, Gemini classification not yet run.
+  PENDING
+  /// Gemini determined this email is NOT a quotation request.
+  NOT_A_QUOTATION
+  /// Classified as a quotation request; requirement extraction done.
+  EXTRACTED
+  /// Requirements matched against the rate card and a Quotation was drafted.
+  QUOTED
+  /// Extraction succeeded but no rate card match was found — needs a human.
+  NEEDS_RATE_CARD
+  /// Gemini call or parsing failed.
+  FAILED
+}
+
+/// One row per EmailThread that has gone through the AI pipeline: Gemini
+/// first classifies whether the thread is a freight quotation enquiry
+/// (using subject + body + attachment contents), then — if so — extracts
+/// structured shipment requirements, which are matched against RateCard
+/// rows to auto-draft a Quotation.
+model AiQuotationRequest {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  emailThreadId String      @unique
+  emailThread   EmailThread @relation(fields: [emailThreadId], references: [id], onDelete: Cascade)
+
+  status AiQuotationStatus @default(PENDING)
+
+  // --- Classification ---
+  isQuotationRequest       Boolean?
+  classificationConfidence Int?
+  classificationReason     String?  @db.Text
+
+  // --- Extracted requirements (nullable — only a quotation-request email
+  // will have these populated) ---
+  extractedOrigin              String?
+  extractedDestination         String?
+  extractedContainers          Int?
+  extractedContainerType       ContainerType?
+  extractedMode                ShipmentMode?
+  extractedCargo               String?
+  extractedWeight              String?
+  extractedIncoterms           String?
+  extractedTargetShipmentDate  DateTime?
+  extractedSpecialRequirements String?        @db.Text
+  extractionConfidence         Int?
+  /// Full raw Gemini JSON response, kept for debugging/audit.
+  rawAiResponse                Json?
+  /// Which attachments (filenames) were read as part of extraction, if any.
+  attachmentsAnalyzed          String[]       @default([])
+
+  // --- Pricing / quote generation ---
+  matchedRateCardId   String?
+  matchedRateCard     RateCard? @relation(fields: [matchedRateCardId], references: [id])
+  quotedBaseRate      Int?
+  quotedFuelSurcharge Int?
+  quotedPortCharges   Int?
+  quotedMargin        Int?
+  quotedTotal         Int?
+  pricingNote         String?   @db.Text
+
+  quotationId String?    @unique
+  quotation   Quotation? @relation(fields: [quotationId], references: [id])
+
+  errorMessage String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, status])
+  @@map("ai_quotation_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Module 4: WhatsApp Shipment Tracking
+// ---------------------------------------------------------------------------
+
+model Shipment {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  reference        String            @unique
+  customerName     String
+  /// WhatsApp number (with country code, e.g. +919876543210) to send
+  /// milestone update messages to. Collected when the shipment/active order
+  /// is registered; optional since not every customer has WhatsApp on file.
+  customerPhone    String?
+  origin           String
+  destination      String
+  containers       Int
+  containerType    ContainerType
+  mode             ShipmentMode      @default(SEA)
+  currentMilestone ShipmentMilestone @default(BOOKED)
+  eta              DateTime
+  hasException     Boolean           @default(false)
+  exceptionNote    String?
+  value            Int
+  /// Last time a WhatsApp milestone update was successfully sent to the
+  /// customer — shown in the UI so staff know whether today's update has
+  /// already gone out.
+  lastWhatsappSentAt DateTime?
+
+  milestones MilestoneEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("shipments")
+}
+
+model MilestoneEvent {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  milestone ShipmentMilestone
+  label     String
+  timestamp DateTime?
+  completed Boolean           @default(false)
+  exception String?
+  sortOrder Int               @default(0)
+
+  @@map("milestone_events")
+}
+
+// ---------------------------------------------------------------------------
+// Module 2: Digital POD & Invoicing
+// ---------------------------------------------------------------------------
+
+model PodRecord {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  shipmentRef      String
+  customerName     String
+  driver           String
+  route            String
+  deliveredAt      DateTime
+  status           PodStatus @default(AWAITING_PHOTO)
+  ocrConfidence    Int       @default(0)
+  signaturePresent Boolean   @default(false)
+  stampPresent     Boolean   @default(false)
+  invoiceAmount    Int
+  daysToInvoice    Int       @default(0)
+  photoUrl         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pod_records")
+}
+
+// ---------------------------------------------------------------------------
+// Module 3: Detention & Demurrage Recovery
+// ---------------------------------------------------------------------------
+
+model DetentionCase {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  containerNo       String
+  customerName      String
+  port              String
+  shippingLine      String
+  gateInDate        DateTime
+  freeDays          Int
+  freeTimeExpiresAt DateTime
+  daysUsed          Int
+  dailyRate         Int
+  extraCharge       Int
+  status            DetentionStatus @default(WITHIN_FREE_TIME)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("detention_cases")
+}
+
+// ---------------------------------------------------------------------------
+// Module 5: Carrier Invoice Audit
+// ---------------------------------------------------------------------------
+
+model CarrierInvoiceAudit {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  carrier        String
+  bookingRef     String
+  customerName   String
+  quotedAmount   Int
+  invoicedAmount Int
+  difference     Int
+  flags          AuditFlag[]
+  status         AuditStatus @default(PENDING_REVIEW)
+  receivedAt     DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("carrier_invoice_audits")
+}
+
+// ---------------------------------------------------------------------------
+// Module 7: Gmail Inbox Integration
+// ---------------------------------------------------------------------------
+
+/// One Gmail mailbox connected per organization (via OAuth2). Tokens are
+/// stored encrypted-at-rest by the DB provider (Supabase); the access token
+/// is short-lived and refreshed automatically using the refresh token.
+model GmailAccount {
+  id             String       @id @default(cuid())
+  organizationId String       @unique
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  emailAddress  String
+  accessToken   String   @db.Text
+  refreshToken  String   @db.Text
+  tokenExpiry   DateTime
+  /// Gmail historyId watermark, used to fetch only new messages on each sync
+  /// instead of re-scanning the whole mailbox.
+  lastHistoryId String?
+  connectedAt   DateTime @default(now())
+  connectedBy   String?
+
+  @@map("gmail_accounts")
+}
+
+enum EmailTag {
+  NEW
+  UNANSWERED
+}
+
+enum EmailStatus {
+  OPEN
+  ANSWERED
+  QUOTATION_SENT
+  FOLLOW_UP
+  DEAL_CLOSED
+}
+
+/// CRM metadata layered on top of a real Gmail thread (threadId/messageId
+/// reference the live Gmail API resources — message bodies are fetched
+/// live from Gmail, not duplicated here). This is what makes the inbox
+/// page's filters, status dropdown and remarks possible.
+model EmailThread {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  gmailThreadId String   @unique
+  subject       String
+  fromName      String?
+  fromEmail     String
+  snippet       String
+  lastMessageAt DateTime
+  /// Raw Gmail label IDs (e.g. ["INBOX","UNREAD"], ["SENT"], ["DRAFT"],
+  /// ["TRASH"], ["SPAM"], ["STARRED","IMPORTANT",...]) from the thread's
+  /// newest message. Used to power the Gmail-style folder sidebar
+  /// (Inbox/Sent/Drafts/Starred/Important/Spam/Trash/All Mail) without a
+  /// separate round-trip per folder.
+  labelIds      String[] @default([])
+  /// Derived from Gmail's own UNREAD label at sync time — drives the
+  /// bold/unread styling in the thread list, same as real Gmail.
+  isUnread      Boolean  @default(false)
+
+  tag    EmailTag    @default(NEW)
+  status EmailStatus @default(OPEN)
+  remark String?     @db.Text
+
+  /// Populated by the Gemini email-to-quote pipeline once this thread has
+  /// been analyzed (one-to-one, created lazily on first sync/analysis).
+  aiQuotationRequest AiQuotationRequest?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, lastMessageAt])
+  @@map("email_threads")
+}
+
+// ---------------------------------------------------------------------------
+// Settings: Third-party Integrations
+// ---------------------------------------------------------------------------
+
+enum IntegrationType {
+  WHATSAPP
+  TALLY_ERP
+  CARRIER_RATES
+  ESIGNATURE
+}
+
+/// Config + enable/disable state for one third-party integration, one row
+/// per (organization, type). `config` holds the type-specific fields as
+/// JSON (e.g. WhatsApp's phone number ID + access token, Tally's API
+/// endpoint) rather than a dozen mostly-null columns, since each
+/// integration type has a completely different shape of settings.
+/// Secrets (API keys/tokens) are stored as plain strings inside `config`
+/// — same trust model as GmailAccount's tokens, relying on Supabase's
+/// at-rest encryption; the API never echoes them back in full (see
+/// integrations.controller.ts's masking on GET).
+model IntegrationConfig {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  type    IntegrationType
+  enabled Boolean         @default(false)
+  /// Arbitrary type-specific settings, e.g.
+  /// WhatsApp: { phoneNumberId, accessToken, businessAccountId, webhookVerifyToken }
+  /// Tally:    { apiEndpoint, apiKey, syncFrequencyHours }
+  /// Carrier:  { carrierName, apiKey, apiEndpoint }
+  /// E-sign:   { provider, apiKey, accountId }
+  config  Json            @default("{}")
+
+  connectedBy String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@unique([organizationId, type])
+  @@map("integration_configs")
+}
+
+// ---------------------------------------------------------------------------
+// Shared: Live Activity Feed (dashboard)
+// ---------------------------------------------------------------------------
+
+model ActivityItem {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  type      ActivityType
+  message   String
+  actor     String?
+  timestamp DateTime     @default(now())
+
+  @@map("activity_items")
+}

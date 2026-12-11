@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Env files with real secrets — never commit these (example/.env.example files are fine)
+.env
+.env.local
+!.env.example
+!.env.local.example
+
+# Build output
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS/editor
+.DS_Store
+*.pem
+
+# Backend-specific
+backend/scripts/.credentials/

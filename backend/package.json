@@ -1,0 +1,56 @@
+{
+  "name": "backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Logistics AI-CRM backend — Express + TypeScript + Prisma (Supabase Postgres)",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
+    "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json",
+    "start": "node dist/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
+    "seed": "ts-node-dev --transpile-only -r tsconfig-paths/register prisma/seed.ts",
+    "onboard": "ts-node --transpile-only -r tsconfig-paths/register scripts/onboard-client.ts",
+    "list-clients": "ts-node --transpile-only -r tsconfig-paths/register scripts/list-clients.ts",
+    "reset-password": "ts-node --transpile-only -r tsconfig-paths/register scripts/reset-password.ts"
+  },
+  "main": "dist/server.js",
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "googleapis": "^190.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "pdfkit": "^0.15.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.11",
+    "@types/pdfkit": "^0.13.9",
+    "prisma": "^6.19.3",
+    "ts-node-dev": "^2.0.0",
+    "tsc-alias": "^1.9.12",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true
+  }
+}
