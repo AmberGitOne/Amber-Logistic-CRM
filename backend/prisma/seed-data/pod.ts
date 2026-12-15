@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./client";
 
 /** Mirrors frontend/src/lib/mock/pod.ts */
 export async function seedPod(organizationId: string) {

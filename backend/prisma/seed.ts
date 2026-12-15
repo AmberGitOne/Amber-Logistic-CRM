@@ -7,10 +7,8 @@
  * Run with: npm run seed
  */
 import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-
-const prisma = new PrismaClient();
+import { prisma } from "./seed-data/client";
 
 async function main() {
   console.log("Seeding database...");

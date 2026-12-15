@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./client";
 
 /** Mirrors frontend/src/lib/mock/activity.ts (activityFeed array) */
 export async function seedActivity(organizationId: string) {

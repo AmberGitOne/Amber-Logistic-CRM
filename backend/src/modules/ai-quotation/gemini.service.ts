@@ -10,8 +10,14 @@ export interface GeminiAttachmentInput {
 
 export interface ExtractedQuotationRequirements {
   isQuotationRequest: boolean;
+  /** Broader than isQuotationRequest: any prospective-business enquiry. */
+  isSalesEnquiry: boolean;
   classificationConfidence: number; // 0-100
   classificationReason: string;
+
+  contactName: string | null;
+  contactCompany: string | null;
+  contactPhone: string | null;
 
   origin: string | null;
   destination: string | null;
@@ -38,10 +44,22 @@ const RESPONSE_SCHEMA = {
       description:
         "True only if the customer is asking for a freight/shipping rate quote or price for moving cargo. False for invoices, payment reminders, tracking/status updates, detention/demurrage notices, general correspondence, spam, etc.",
     },
+    isSalesEnquiry: {
+      type: "boolean",
+      description:
+        "True if the sender is a potential or existing customer asking about buying our logistics services — any quotation request, or a general enquiry about services, routes, availability or pricing. False for vendors selling to us, newsletters, marketing, automated notifications, invoices, tracking of existing shipments, complaints, etc.",
+    },
     classificationConfidence: { type: "integer", description: "0-100" },
     classificationReason: {
       type: "string",
       description: "One short sentence explaining the classification decision.",
+    },
+    contactName: { type: ["string", "null"], description: "The sender's full name, e.g. from their signature, or null." },
+    contactCompany: { type: ["string", "null"], description: "The sender's company, or null if not stated." },
+    contactPhone: {
+      type: ["string", "null"],
+      description:
+        "The sender's own phone/mobile/WhatsApp number exactly as written (prefer mobile if several), including country code if given. Null if not stated. Never use a number belonging to the recipient or found only in quoted earlier messages from someone else.",
     },
     origin: { type: ["string", "null"], description: "Origin port/city, or null if not stated/not applicable." },
     destination: { type: ["string", "null"], description: "Destination port/city, or null if not stated." },
@@ -76,8 +94,12 @@ const RESPONSE_SCHEMA = {
   },
   required: [
     "isQuotationRequest",
+    "isSalesEnquiry",
     "classificationConfidence",
     "classificationReason",
+    "contactName",
+    "contactCompany",
+    "contactPhone",
     "origin",
     "destination",
     "containers",
@@ -95,9 +117,9 @@ const RESPONSE_SCHEMA = {
 const SYSTEM_PROMPT = `You are an AI assistant for a freight forwarding / logistics company's email inbox.
 For every incoming email, you do two things in one pass:
 
-1. CLASSIFY: Decide whether the sender is requesting a freight/shipping quotation (asking "what's your rate", "please quote", "send me a price for shipping X containers from A to B", etc.). Emails about invoices, payments, container tracking, detention/demurrage, POD, complaints, or general chit-chat are NOT quotation requests.
+1. CLASSIFY: Decide whether the sender is requesting a freight/shipping quotation (asking "what's your rate", "please quote", "send me a price for shipping X containers from A to B", etc.). Emails about invoices, payments, container tracking, detention/demurrage, POD, complaints, or general chit-chat are NOT quotation requests. Separately decide whether it is a sales enquiry: every quotation request is one, and so is a customer's general question about our services, routes or pricing, even without a specific quote request.
 
-2. EXTRACT (only meaningful if it IS a quotation request): Pull out the shipment requirements — origin, destination, container count/type or cargo weight, mode of transport, cargo description, incoterms, target ship date, and any special handling requirements. Read any attached documents (rate request forms, packing lists, cargo manifests, etc.) as part of this — attachments often contain the actual shipment specs referenced only briefly in the email body.
+2. EXTRACT (only meaningful if it IS a quotation request or sales enquiry): Pull out the sender's contact details (name, company, phone number — often in the signature) and the shipment requirements — origin, destination, container count/type or cargo weight, mode of transport, cargo description, incoterms, target ship date, and any special handling requirements. Read any attached documents (rate request forms, packing lists, cargo manifests, etc.) as part of this — attachments often contain the actual shipment specs referenced only briefly in the email body.
 
 Be conservative: if information isn't stated or reasonably inferable, use null rather than guessing. Respond ONLY with the JSON object matching the provided schema.`;
 

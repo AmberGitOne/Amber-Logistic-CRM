@@ -4,7 +4,7 @@ import { env } from "@/config/env";
 import { HttpError } from "@/middleware/error-handler";
 import * as gmailService from "@/modules/gmail/gmail.service";
 import type { OutgoingAttachment } from "@/modules/gmail/gmail.service";
-import { queueAnalysis } from "@/modules/ai-quotation/ai-quotation.service";
+import { syncAndAnalyze } from "@/modules/gmail/gmail.poller";
 import {
   updateThreadSchema,
   sendEmailSchema,
@@ -79,9 +79,8 @@ export async function disconnect(req: Request, res: Response) {
  */
 export async function sync(req: Request, res: Response) {
   const organizationId = req.session!.organizationId;
-  const { syncedCount, upsertedEmailThreadIds } = await gmailService.syncInbox(organizationId);
-  queueAnalysis(organizationId, upsertedEmailThreadIds);
-  res.json({ synced: syncedCount });
+  const synced = await syncAndAnalyze(organizationId);
+  res.json({ synced });
 }
 
 // Only the lightweight fields the thread-list badge needs — not the full

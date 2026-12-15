@@ -9,6 +9,7 @@ import {
   Users,
   Settings,
   Mail,
+  List,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,7 +24,8 @@ export type ModuleKey =
   | "detention"
   | "audit"
   | "tracking"
-  | "churn";
+  | "churn"
+  | "leads";
 
 export interface ModuleMeta {
   key: ModuleKey;
@@ -96,6 +98,17 @@ export const MODULES: ModuleMeta[] = [
     outcome: "Retain customers",
   },
   {
+    key: "leads",
+    label: "Leads Management",
+    shortLabel: "Leads",
+    href: "/leads",
+    icon: List,
+    color: "mod-leads",
+    softColor: "mod-leads-soft",
+    problem: "Sales pipeline not tracked",
+    outcome: "Convert more inquiries to shipments",
+  },
+  {
     key: "churn",
     label: "Customer Churn Alerts",
     shortLabel: "Churn Alerts",
@@ -123,6 +136,7 @@ export interface NavItem {
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "AI Quotations", href: "/quotations", icon: FileText, moduleKey: "quotation" },
+  { label: "Leads Management", href: "/leads", icon: List, moduleKey: "leads" },
   { label: "Shipment Tracking", href: "/tracking", icon: MessageCircle, moduleKey: "tracking" },
   { label: "POD & Invoicing", href: "/pod", icon: Truck, moduleKey: "pod" },
   { label: "Detention Recovery", href: "/detention", icon: Timer, moduleKey: "detention" },
@@ -174,6 +188,10 @@ export const PAGE_META: Record<string, PageMeta> = {
   "/customers": {
     title: "Customers & Churn Alerts",
     description: "USP 2 — Protect existing revenue before it quietly walks away",
+  },
+  "/leads": {
+    title: "Leads Management",
+    description: "Track and manage sales leads from email or manual entry",
   },
   "/inbox": {
     title: "Email Inbox",

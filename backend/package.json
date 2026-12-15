@@ -12,6 +12,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "seed": "ts-node-dev --transpile-only -r tsconfig-paths/register prisma/seed.ts",
+    "seed-org": "ts-node --transpile-only -r tsconfig-paths/register scripts/seed-demo-data-for-org.ts",
     "onboard": "ts-node --transpile-only -r tsconfig-paths/register scripts/onboard-client.ts",
     "list-clients": "ts-node --transpile-only -r tsconfig-paths/register scripts/list-clients.ts",
     "reset-password": "ts-node --transpile-only -r tsconfig-paths/register scripts/reset-password.ts"

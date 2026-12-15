@@ -69,23 +69,23 @@ export function StatusStepper({
     <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
       {/* The 5-step pipeline bar — each step is clickable to jump the
           thread straight to that status, like a progress tracker. */}
-      <div className="flex items-center">
+      <div className="flex items-start">
         {STEPS.map((step, i) => {
           const done = i < currentIndex;
           const active = i === currentIndex;
           const isUpdating = updating === step.key;
           const isFinal = step.key === FINAL_STEP_KEY;
           return (
-            <div key={step.key} className="flex flex-1 items-center last:flex-none">
+            <div key={step.key} className="flex min-w-0 flex-1 items-start last:flex-none">
               <button
                 onClick={() => handleStepClick(step.key)}
                 disabled={!!updating}
-                className="group flex flex-col items-center gap-1.5 disabled:cursor-not-allowed"
+                className="group flex min-w-0 max-w-[64px] flex-col items-center gap-1.5 disabled:cursor-not-allowed sm:max-w-none"
                 title={`Mark as ${step.label}`}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold transition-colors",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold transition-colors sm:h-7 sm:w-7",
                     active
                       ? isFinal
                         ? "border-success bg-success text-white shadow-sm"
@@ -109,7 +109,7 @@ export function StatusStepper({
                 </span>
                 <span
                   className={cn(
-                    "whitespace-nowrap text-[11px] font-medium transition-colors",
+                    "text-center text-[10px] font-medium leading-tight transition-colors sm:whitespace-nowrap sm:text-[11px]",
                     active
                       ? isFinal
                         ? "font-semibold text-success"
@@ -127,7 +127,7 @@ export function StatusStepper({
               {i < STEPS.length - 1 && (
                 <span
                   className={cn(
-                    "mx-1.5 h-0.5 flex-1 rounded-full transition-colors",
+                    "mx-0.5 mt-3 h-0.5 min-w-[8px] flex-1 shrink rounded-full transition-colors sm:mx-1.5 sm:mt-3.5",
                     i < currentIndex ? "bg-mod-tracking" : "bg-border"
                   )}
                 />

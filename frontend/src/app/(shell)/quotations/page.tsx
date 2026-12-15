@@ -6,10 +6,16 @@ import { Badge } from "@/components/ui/badge";
 import { formatINR } from "@/lib/utils";
 import { getQuotations } from "@/lib/api/quotations";
 import { ErrorState } from "@/components/shared/error-state";
+import { DeleteQuotationButton } from "@/components/quotations/delete-quotation-button";
+import { getCurrentUser } from "@/lib/session";
 import { PendingQuotationCard } from "@/components/quotations/pending-quotation-card";
 
 export default async function QuotationsPage() {
-  const { quotations, funnel: quotationFunnel, isError, errorMessage } = await getQuotations();
+  const [{ quotations, funnel: quotationFunnel, isError, errorMessage }, user] = await Promise.all([
+    getQuotations(),
+    getCurrentUser(),
+  ]);
+  const canDelete = user?.role === "ADMIN" || user?.role === "DEVELOPER_ADMIN";
   const pending = quotations.filter(
     (q) => q.status === "pending_approval" || q.status === "ai_drafting"
   );
@@ -76,7 +82,7 @@ export default async function QuotationsPage() {
           </CardHeader>
           <CardContent className="space-y-4 p-5">
             {pending.map((q) => (
-              <PendingQuotationCard key={q.dbId} initial={q} />
+              <PendingQuotationCard key={q.dbId} initial={q} canDelete={canDelete} />
             ))}
           </CardContent>
         </Card>
@@ -97,6 +103,7 @@ export default async function QuotationsPage() {
                     <th className="px-5 py-3 font-medium">Response Time</th>
                     <th className="px-5 py-3 font-medium">Quote Value</th>
                     <th className="px-5 py-3 font-medium">Status</th>
+                    {canDelete && <th className="px-5 py-3 text-right font-medium">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -132,6 +139,11 @@ export default async function QuotationsPage() {
                       <td className="px-5 py-3">
                         <QuotationStatusBadge status={q.status} />
                       </td>
+                      {canDelete && (
+                        <td className="px-5 py-3 text-right">
+                          <DeleteQuotationButton dbId={q.dbId} enquiryRef={q.id} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

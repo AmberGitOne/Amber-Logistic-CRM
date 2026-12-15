@@ -51,6 +51,8 @@
   --mod-tracking-soft: #ccfbf1;
   --mod-churn: #e11d48;
   --mod-churn-soft: #ffe4e6;
+  --mod-leads: #4f46e5;
+  --mod-leads-soft: #e0e7ff;
 
   --sidebar: #0b1526;
   --sidebar-foreground: #cbd5e1;
@@ -99,6 +101,8 @@
   --color-mod-tracking-soft: var(--mod-tracking-soft);
   --color-mod-churn: var(--mod-churn);
   --color-mod-churn-soft: var(--mod-churn-soft);
+  --color-mod-leads: var(--mod-leads);
+  --color-mod-leads-soft: var(--mod-leads-soft);
 
   --font-sans: var(--font-inter);
   --radius-xl: calc(var(--radius) + 2px);

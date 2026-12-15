@@ -95,7 +95,7 @@ async function main() {
     if (!proceed) {
       console.log("Aborted. No changes made.");
       closePrompt();
-      process.exit(0);
+      return;
     }
   }
 
@@ -145,7 +145,6 @@ async function main() {
   }
 
   closePrompt();
-  await prisma.$disconnect();
 }
 
 function printSummary(orgName: string, orgId: string, users: ProvisionedUser[]) {
@@ -195,8 +194,16 @@ function saveCredentialsFile(orgName: string, orgId: string, users: ProvisionedU
   console.log("  (this folder is git-ignored — delete the file once credentials are delivered)");
 }
 
-main().catch((err) => {
-  console.error("\n✖ Onboarding failed:", err);
-  closePrompt();
-  process.exit(1);
-});
+main()
+  .catch((err) => {
+    console.error("\n✖ Onboarding failed:", err);
+    closePrompt();
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    // Always release this script's own DB connection, whether it succeeded,
+    // failed, or exited early — otherwise a failed run leaks a connection
+    // that lingers until Supabase's session pool fills up (EMAXCONNSESSION
+    // on every subsequent run, even though nothing else is actually wrong).
+    await prisma.$disconnect();
+  });

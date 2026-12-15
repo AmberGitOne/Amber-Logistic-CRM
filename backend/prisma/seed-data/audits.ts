@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./client";
 
 /** Mirrors frontend/src/lib/mock/audit.ts — the ₹1,00,000 vs ₹1,15,000 example included */
 export async function seedAudits(organizationId: string) {

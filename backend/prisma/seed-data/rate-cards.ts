@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./client";
 
 /** Seed lanes mirror the existing quotation seed data's routes, plus one catch-all default row. */
 export async function seedRateCards(organizationId: string) {

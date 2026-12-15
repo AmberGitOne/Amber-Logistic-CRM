@@ -24,6 +24,8 @@ export const env = {
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
   googleRedirectUri:
     process.env.GOOGLE_REDIRECT_URI ?? "http://localhost:4000/api/gmail/oauth/callback",
+  /** Minutes between background mailbox checks; 0 turns them off. */
+  gmailPollMinutes: Number(process.env.GMAIL_POLL_MINUTES || 2),
   get isGmailConfigured() {
     return Boolean(this.googleClientId && this.googleClientSecret);
   },

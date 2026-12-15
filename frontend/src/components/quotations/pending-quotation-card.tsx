@@ -5,6 +5,7 @@ import { Mail, MessageSquare, Sparkles, Check, Pencil, FileText } from "lucide-r
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { QuotationStatusBadge } from "@/components/shared/status-badge";
+import { DeleteQuotationButton } from "@/components/quotations/delete-quotation-button";
 import { EditQuotationForm } from "@/components/quotations/edit-quotation-form";
 import { QuotationReviewDialog } from "@/components/quotations/quotation-review-dialog";
 import { formatINR, timeAgo } from "@/lib/utils";
@@ -15,7 +16,13 @@ import type { QuotationEnquiry } from "@/lib/types";
  * state so the Edit button opens the inline form for just this quote, and
  * saving swaps the displayed figures to the server-confirmed values.
  */
-export function PendingQuotationCard({ initial }: { initial: QuotationEnquiry }) {
+export function PendingQuotationCard({
+  initial,
+  canDelete,
+}: {
+  initial: QuotationEnquiry;
+  canDelete: boolean;
+}) {
   const [quote, setQuote] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -80,6 +87,7 @@ export function PendingQuotationCard({ initial }: { initial: QuotationEnquiry })
               <Check className="h-3.5 w-3.5" />
               Approve & Send
             </Button>
+            {canDelete && <DeleteQuotationButton dbId={quote.dbId} enquiryRef={quote.id} />}
           </div>
         </div>
       )}

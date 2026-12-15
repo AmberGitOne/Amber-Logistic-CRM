@@ -309,8 +309,13 @@ export function InboxView({
   // gets the entire page's width to breathe.
   if (selected) {
     return (
-      <div className="flex h-[calc(100vh-7.5rem)] min-h-[600px] flex-col gap-3">
-        <Button size="sm" variant="ghost" onClick={() => setSelectedId(undefined)} className="w-fit">
+      <div className="flex h-[calc(100vh-14rem)] min-h-[420px] flex-col gap-2 sm:gap-3 lg:h-[calc(100vh-7.5rem)] lg:min-h-[600px]">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setSelectedId(undefined)}
+          className="h-7 w-fit shrink-0 px-2 text-xs sm:h-9 sm:px-3 sm:text-sm"
+        >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to {activeFolderMeta.label}
         </Button>
@@ -462,7 +467,7 @@ export function InboxView({
                   onClick={() => setSelectedId(t.id)}
                   onKeyDown={(e) => e.key === "Enter" && setSelectedId(t.id)}
                   className={cn(
-                    "group flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors",
+                    "group flex w-full cursor-pointer items-start gap-2.5 px-3 py-2.5 text-left transition-colors sm:items-center sm:gap-3 sm:px-4 sm:py-3",
                     "hover:bg-muted/50",
                     t.isUnread && "bg-accent/30",
                     selectedIds.has(t.id) && "bg-mod-tracking-soft/40"
@@ -473,50 +478,61 @@ export function InboxView({
                     checked={selectedIds.has(t.id)}
                     onClick={(e) => toggleSelectOne(t.id, e)}
                     onChange={() => {}}
-                    className="h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-primary"
+                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-primary sm:mt-0"
                   />
 
                   <button
                     onClick={(e) => handleToggleStar(t.id, starred, e)}
                     disabled={starPending === t.id}
-                    className="shrink-0 text-muted-foreground hover:text-warning disabled:opacity-50"
+                    className="hidden shrink-0 text-muted-foreground hover:text-warning disabled:opacity-50 sm:block"
                     title={starred ? "Unstar" : "Star"}
                   >
                     <Star className={cn("h-4 w-4", starred && "fill-warning text-warning")} />
                   </button>
 
-                  <Avatar name={t.fromName ?? t.fromEmail} size="sm" className="shrink-0" />
+                  <Avatar name={t.fromName ?? t.fromEmail} size="sm" className="mt-0.5 shrink-0 sm:mt-0" />
 
-                  <div className="min-w-0 flex-[1.3]">
-                    <p
-                      className={cn(
-                        "truncate text-sm text-foreground",
-                        t.isUnread ? "font-bold" : "font-medium"
-                      )}
-                    >
-                      {t.fromName ?? t.fromEmail}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0 flex-[2.5]">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  {/* Mobile: name + subject stack as two full-width lines so
+                      neither gets squeezed into a 2-3 character sliver.
+                      Desktop (sm+): side-by-side columns, same as before. */}
+                  <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                    <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-[1.3] sm:justify-start">
                       <p
                         className={cn(
-                          "truncate text-sm text-foreground",
-                          t.isUnread ? "font-semibold" : "font-normal"
+                          "truncate text-[13px] text-foreground sm:text-sm",
+                          t.isUnread ? "font-bold" : "font-medium"
                         )}
                       >
-                        {t.subject}
+                        {t.fromName ?? t.fromEmail}
                       </p>
-                      <EmailTagBadge tag={t.tag} />
-                      <AiQuotationBadge aiQuotation={t.aiQuotation} />
-                      {t.customer && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {t.customer.name}
-                        </Badge>
-                      )}
+                      {/* Date inline on mobile — the dedicated date/actions
+                          column further down is desktop-only, since hover
+                          actions don't apply on touch. */}
+                      <span className="shrink-0 text-[11px] text-muted-foreground sm:hidden">
+                        {shortMailDate(t.lastMessageAt)}
+                      </span>
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">{t.snippet}</p>
+
+                    <div className="min-w-0 sm:flex-[2.5]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p
+                          className={cn(
+                            "truncate text-[13px] text-foreground sm:text-sm",
+                            t.isUnread ? "font-semibold" : "font-normal"
+                          )}
+                        >
+                          {t.subject}
+                        </p>
+                        <EmailTagBadge tag={t.tag} />
+                        <AiQuotationBadge aiQuotation={t.aiQuotation} />
+                        {t.customer && (
+                          <Badge variant="outline" className="text-[10px]">
+                            {t.customer.name}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="hidden truncate text-xs text-muted-foreground sm:block">{t.snippet}</p>
+                    </div>
                   </div>
 
                   <div className="hidden shrink-0 sm:block">
@@ -524,8 +540,14 @@ export function InboxView({
                   </div>
 
                   {/* Date normally; swaps to hover actions (trash / restore /
-                      delete-forever) on hover, same as Gmail. */}
-                  <div className="flex shrink-0 items-center justify-end" style={{ minWidth: "88px" }}>
+                      delete-forever) on hover, same as Gmail. Desktop only —
+                      mobile shows the date inline next to the sender name
+                      (above) and always-visible tap targets (below) instead,
+                      since hover doesn't apply on touch. */}
+                  <div
+                    className="hidden shrink-0 items-center justify-end sm:flex"
+                    style={{ minWidth: "88px" }}
+                  >
                     {isPending(t.id, "trash") || isPending(t.id, "untrash") || isPending(t.id, "delete") ? (
                       <TruckLoader size="xs" />
                     ) : (
@@ -565,6 +587,33 @@ export function InboxView({
                           )}
                         </div>
                       </>
+                    )}
+                  </div>
+
+                  {/* Mobile-only action button — no hover on touch devices, so
+                      this stays always-visible instead of appearing on
+                      group-hover like the desktop column above. */}
+                  <div className="mt-0.5 flex shrink-0 items-center sm:hidden">
+                    {isPending(t.id, "trash") || isPending(t.id, "untrash") || isPending(t.id, "delete") ? (
+                      <TruckLoader size="xs" />
+                    ) : folder === "trash" ? (
+                      <button
+                        onClick={(e) => handleDeleteForever(t.id, e)}
+                        disabled={!!pendingAction}
+                        title="Delete forever"
+                        className="rounded-full p-1.5 text-muted-foreground hover:bg-background hover:text-danger disabled:pointer-events-none disabled:opacity-40"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={(e) => handleTrash(t.id, e)}
+                        disabled={!!pendingAction}
+                        title="Delete"
+                        className="rounded-full p-1.5 text-muted-foreground hover:bg-background hover:text-danger disabled:pointer-events-none disabled:opacity-40"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     )}
                   </div>
                 </div>

@@ -53,6 +53,7 @@ model Organization {
   rateCards           RateCard[]
   aiQuotationRequests AiQuotationRequest[]
   quotationSettings   QuotationSettings?
+  leads               Lead[]
 
   @@map("organizations")
 }
@@ -196,6 +197,20 @@ enum CustomerTier {
   SMB
 }
 
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUOTATION_SENT
+  FOLLOW_UP
+  DEAL_CLOSED
+  LOST
+}
+
+enum LeadSource {
+  EMAIL
+  MANUAL
+}
+
 enum ActivityType {
   QUOTATION
   POD
@@ -283,6 +298,9 @@ model Quotation {
   /// Set when this quotation was auto-drafted by the Gemini email-to-quote
   /// pipeline instead of created manually.
   aiQuotationRequest AiQuotationRequest?
+
+  /// Lead(s) converted from this quotation.
+  leads Lead[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -426,6 +444,57 @@ model AiQuotationRequest {
 
   @@index([organizationId, status])
   @@map("ai_quotation_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Module: Leads Management (AI Email → Leads)
+// ---------------------------------------------------------------------------
+
+/// A sales lead captured from an AI-classified quotation email or created
+/// manually. Leads feed the sales pipeline: New → Contacted → Quotation Sent
+/// → Follow-up → Deal Closed / Lost.
+model Lead {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  name           String     // person or company name
+  email          String?
+  phone          String?    // WhatsApp / contact number
+  company        String?
+
+  // Extracted from the source email (when source = EMAIL)
+  origin         String?
+  destination    String?
+  containers     Int?
+  containerType  ContainerType?
+  mode           ShipmentMode?
+  cargo          String?
+  incoterms      String?
+  targetShipmentDate DateTime?
+  value          Int?   // expected quote value in org's base currency
+
+  status         LeadStatus @default(NEW)
+  source         LeadSource @default(MANUAL)
+
+  /// Link back to the source email thread (when created from an AI-analyzed email)
+  emailThreadId   String?
+  emailThread     EmailThread? @relation(fields: [emailThreadId], references: [id], onDelete: SetNull)
+
+  /// Link to a drafted quotation once one is created from this lead
+  quotationId     String?
+  quotation       Quotation? @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+
+  nextFollowUp    DateTime?   // next follow-up date
+  notes           String?     @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, status])
+  @@index([organizationId, source])
+  @@index([organizationId, nextFollowUp])
+  @@map("leads")
 }
 
 // ---------------------------------------------------------------------------
@@ -641,6 +710,10 @@ model EmailThread {
   /// Populated by the Gemini email-to-quote pipeline once this thread has
   /// been analyzed (one-to-one, created lazily on first sync/analysis).
   aiQuotationRequest AiQuotationRequest?
+
+  /// Leads captured from this email thread (when classified as a quotation
+  /// request and added to the sales pipeline).
+  leads Lead[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -69,6 +69,46 @@ quotationsRouter.patch(
 );
 
 /**
+ * DELETE /api/quotations/:id — permanently delete a quotation (ADMIN /
+ * DEVELOPER_ADMIN only). Leads keep existing, just unlinked. The email it
+ * was drafted from goes back to "extracted", so the inbox doesn't show a
+ * quote that no longer exists; Re-analyze drafts a fresh one.
+ */
+quotationsRouter.delete(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const { organizationId, role } = req.session!;
+    if (role !== "ADMIN" && role !== "DEVELOPER_ADMIN") {
+      throw new HttpError(403, "Only admins can delete quotations");
+    }
+
+    const existing = await prisma.quotation.findFirst({
+      where: { id: String(req.params.id), organizationId },
+    });
+    if (!existing) throw new HttpError(404, "Quotation not found");
+
+    await prisma.$transaction([
+      prisma.aiQuotationRequest.updateMany({
+        where: { organizationId, quotationId: existing.id },
+        data: {
+          status: "EXTRACTED",
+          quotationId: null,
+          matchedRateCardId: null,
+          quotedBaseRate: null,
+          quotedFuelSurcharge: null,
+          quotedPortCharges: null,
+          quotedMargin: null,
+          quotedTotal: null,
+          pricingNote: `Quotation ${existing.enquiryRef} was deleted. Click Re-analyze to draft a new one.`,
+        },
+      }),
+      prisma.quotation.delete({ where: { id: existing.id } }),
+    ]);
+    res.json({ success: true });
+  })
+);
+
+/**
  * PATCH /api/quotations/:id — edit a quote's shipment details and pricing
  * before it is approved. Recomputes totalQuote from the four price
  * components so the stored total can never drift from its breakdown.

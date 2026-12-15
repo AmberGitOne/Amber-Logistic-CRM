@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./client";
 
 type MilestoneSeed = {
   milestone:
@@ -30,8 +28,14 @@ function standardMilestones(overrides: Record<number, Partial<MilestoneSeed>> = 
   return base.map((m, i) => ({ ...m, ...overrides[i] }));
 }
 
-/** Mirrors frontend/src/lib/mock/shipments.ts */
-export async function seedShipments(organizationId: string) {
+/**
+ * Mirrors frontend/src/lib/mock/shipments.ts
+ *
+ * `reference` is globally unique across all organizations, so a `tag` must
+ * be passed when seeding any organization other than the original demo one
+ * — otherwise this collides with org_demo_samudra's own references.
+ */
+export async function seedShipments(organizationId: string, tag?: string) {
   await prisma.milestoneEvent.deleteMany({
     where: { shipment: { organizationId } },
   });
@@ -144,10 +148,12 @@ export async function seedShipments(organizationId: string) {
 
   for (const s of data) {
     const { milestones, ...shipment } = s;
+    const reference = tag ? `${shipment.reference}-${tag}` : shipment.reference;
     await prisma.shipment.create({
       data: {
         organizationId,
         ...shipment,
+        reference,
         milestones: {
           create: milestones.map((m, i) => ({ ...m, sortOrder: i })),
         },

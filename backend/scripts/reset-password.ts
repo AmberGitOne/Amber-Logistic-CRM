@@ -21,7 +21,8 @@ async function main() {
   if (!user) {
     console.log(`✖ No user found with username "${username}".`);
     closePrompt();
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   console.log(`Found: ${user.fullName} (${user.role}) at org ${user.organizationId}`);
@@ -43,11 +44,18 @@ async function main() {
   console.log("================================================\n");
 
   closePrompt();
-  await prisma.$disconnect();
 }
 
-main().catch((err) => {
-  console.error("\n✖ Reset failed:", err);
-  closePrompt();
-  process.exit(1);
-});
+main()
+  .catch((err) => {
+    console.error("\n✖ Reset failed:", err);
+    closePrompt();
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    // Always release this script's own DB connection, whether it succeeded,
+    // failed, or exited early — otherwise a failed run leaks a connection
+    // that lingers until Supabase's session pool fills up (EMAXCONNSESSION
+    // on every subsequent run, even though nothing else is actually wrong).
+    await prisma.$disconnect();
+  });

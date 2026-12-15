@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "./client";
 
 /** Mirrors frontend/src/lib/mock/customers.ts — including the canonical
  * "ABC Exports" churn example (20 -> 15 -> 10 -> 5 shipments/week). */

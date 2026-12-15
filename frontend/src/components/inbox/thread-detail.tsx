@@ -154,7 +154,7 @@ export function ThreadDetail({
 
   return (
     <Card className="flex h-full flex-col">
-      <CardHeader className="flex-col items-start gap-3">
+      <CardHeader className="flex-col items-start gap-2 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4">
         <div className="flex w-full flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-foreground">{thread.subject}</p>
@@ -258,7 +258,7 @@ export function ThreadDetail({
       </CardHeader>
 
 
-      <CardContent className="flex-1 space-y-4 overflow-y-auto p-5">
+      <CardContent className="flex-1 space-y-3 overflow-y-auto p-3 sm:space-y-4 sm:p-5">
         <StatusStepper
           status={thread.status}
           remark={thread.remark ?? ""}
@@ -276,7 +276,7 @@ export function ThreadDetail({
         ) : (
           <div className="space-y-3">
             {(messages ?? []).map((m) => (
-              <div key={m.id} className="rounded-lg border border-border p-3">
+              <div key={m.id} className="rounded-lg border border-border p-2.5 sm:p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-foreground">
                     {m.from.name ?? m.from.email}
@@ -317,13 +317,13 @@ export function ThreadDetail({
         )}
       </CardContent>
 
-      <div className="border-t border-border p-4">
+      <div className="border-t border-border p-2.5 sm:p-4">
         <textarea
           value={replyBody}
           onChange={(e) => setReplyBody(e.target.value)}
           placeholder="Write a reply…"
-          rows={3}
-          className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          rows={2}
+          className="min-h-[52px] w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[72px]"
         />
 
         {replyFiles.length > 0 && (

@@ -1,9 +1,13 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./client";
 
-const prisma = new PrismaClient();
-
-/** Mirrors frontend/src/lib/mock/quotations.ts */
-export async function seedQuotations(organizationId: string) {
+/**
+ * Mirrors frontend/src/lib/mock/quotations.ts
+ *
+ * `enquiryRef` is globally unique across all organizations, so a `tag` must
+ * be passed when seeding any organization other than the original demo one
+ * — otherwise this collides with org_demo_samudra's own ENQ-102xx rows.
+ */
+export async function seedQuotations(organizationId: string, tag?: string) {
   await prisma.quotation.deleteMany({ where: { organizationId } });
 
   const data = [
@@ -130,7 +134,8 @@ export async function seedQuotations(organizationId: string) {
   ];
 
   for (const q of data) {
-    await prisma.quotation.create({ data: { organizationId, ...q } });
+    const enquiryRef = tag ? `${q.enquiryRef}-${tag}` : q.enquiryRef;
+    await prisma.quotation.create({ data: { organizationId, ...q, enquiryRef } });
   }
 
   console.log(`✔ Seeded ${data.length} quotations`);

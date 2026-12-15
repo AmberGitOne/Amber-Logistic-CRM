@@ -1,6 +1,7 @@
 import { prisma } from "@/config/prisma";
 import * as gmailService from "@/modules/gmail/gmail.service";
 import { classifyAndExtract } from "@/modules/ai-quotation/gemini.service";
+import { captureLeadFromEmail } from "@/modules/leads/lead-capture.service";
 import { matchRateCard } from "@/modules/rate-cards/rate-card-matcher";
 import type { ContainerType, ShipmentMode } from "@prisma/client";
 
@@ -8,7 +9,9 @@ import type { ContainerType, ShipmentMode } from "@prisma/client";
  * Runs the full email -> quotation pipeline for one EmailThread:
  *  1. Fetch full message bodies + attachments from Gmail.
  *  2. Ask Gemini to classify + extract shipment requirements.
- *  3. If it's a quotation request, match against the org's RateCard and
+ *  3. If it's a quotation request or general sales enquiry, add the sender
+ *     to the Leads list.
+ *  4. If it's a quotation request, match against the org's RateCard and
  *     auto-draft a Quotation (status AI_DRAFTING, same as the rest of the
  *     product's "AI enquiry inbox" concept).
  *
@@ -64,6 +67,10 @@ export async function analyzeThread(organizationId: string, emailThreadId: strin
     });
 
     if (!result) return; // Gemini not configured — leave as PENDING
+
+    if (result.isQuotationRequest || result.isSalesEnquiry) {
+      await captureLeadFromEmail(thread, result);
+    }
 
     if (!result.isQuotationRequest) {
       await prisma.aiQuotationRequest.update({
@@ -220,15 +227,31 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+/** Gap between analyses — keeps us under Gemini's free-tier 15 requests/minute. */
+const ANALYSIS_GAP_MS = 4_500;
+
+/** Tail of the analysis queue; each queued thread chains onto it. */
+let analysisQueue: Promise<void> = Promise.resolve();
+/** Threads waiting or running, so one can't be queued twice. */
+const queuedThreadIds = new Set<string>();
+
 /**
- * Fire-and-forget entry point used by Gmail sync: kicks off analysis for a
- * batch of thread ids without blocking the sync response. Errors are
- * swallowed here too (they're already captured per-thread in the DB row).
+ * Fire-and-forget entry point used by Gmail sync: queues analysis for a
+ * batch of thread ids without blocking the sync response. Threads run one
+ * at a time — analyzing a whole sync at once exceeds the Gmail and Gemini
+ * per-minute limits, leaving most threads FAILED. Errors are swallowed here
+ * too (they're already captured per-thread in the DB row).
  */
 export function queueAnalysis(organizationId: string, emailThreadIds: string[]) {
   for (const id of emailThreadIds) {
-    analyzeThread(organizationId, id).catch(() => {
-      // already recorded on the AiQuotationRequest row inside analyzeThread
-    });
+    if (queuedThreadIds.has(id)) continue;
+    queuedThreadIds.add(id);
+    analysisQueue = analysisQueue
+      .then(() => analyzeThread(organizationId, id))
+      .catch(() => {
+        // already recorded on the AiQuotationRequest row inside analyzeThread
+      })
+      .finally(() => queuedThreadIds.delete(id))
+      .then(() => new Promise((resolve) => setTimeout(resolve, ANALYSIS_GAP_MS)));
   }
 }
