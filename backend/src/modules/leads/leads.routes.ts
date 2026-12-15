@@ -29,11 +29,10 @@ leadsRouter.get(
 leadsRouter.post(
   "/",
   asyncHandler(async (req, res) => {
-    const { organizationId, role } = req.session!;
+    const { organizationId } = req.session!;
 
     const result = await leadsService.create(
-      { organizationId, body: req.body },
-      role
+      { organizationId, body: req.body }
     );
 
     res.status(201).json(result);
@@ -44,12 +43,11 @@ leadsRouter.post(
 leadsRouter.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const { organizationId, role } = req.session!;
+    const { organizationId } = req.session!;
 
     const result = await leadsService.update(
       String(req.params.id),
-      { organizationId, body: req.body },
-      role
+      { organizationId, body: req.body }
     );
 
     res.json(result);
@@ -60,9 +58,9 @@ leadsRouter.patch(
 leadsRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const { organizationId, role } = req.session!;
+    const { organizationId } = req.session!;
 
-    await leadsService.delete(String(req.params.id), organizationId, role);
+    await leadsService.delete(String(req.params.id), organizationId);
 
     res.json({ success: true });
   })
@@ -76,12 +74,11 @@ leadsRouter.delete(
 leadsRouter.post(
   "/from-email-thread/:emailThreadId",
   asyncHandler(async (req, res) => {
-    const { organizationId, role } = req.session!;
+    const { organizationId } = req.session!;
 
     const result = await leadsService.fromEmailThread(
       String(req.params.emailThreadId),
-      organizationId,
-      role
+      organizationId
     );
 
     res.status(201).json(result);

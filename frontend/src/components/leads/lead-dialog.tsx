@@ -24,7 +24,6 @@ const PANEL_CLASS =
 export function LeadDialog({
   lead,
   startInView = false,
-  canEdit,
   onClose,
   onSaved,
 }: {
@@ -32,14 +31,13 @@ export function LeadDialog({
   lead?: Lead;
   /** Open on the read-only details instead of the form. */
   startInView?: boolean;
-  canEdit: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [viewing, setViewing] = useState(startInView);
 
   if (lead && viewing) {
-    return <LeadDetails lead={lead} canEdit={canEdit} onEdit={() => setViewing(false)} onClose={onClose} />;
+    return <LeadDetails lead={lead} onEdit={() => setViewing(false)} onClose={onClose} />;
   }
   return <LeadForm lead={lead} onClose={onClose} onSaved={onSaved} />;
 }
@@ -68,12 +66,10 @@ function Detail({ label, wide, children }: { label: string; wide?: boolean; chil
 
 function LeadDetails({
   lead,
-  canEdit,
   onEdit,
   onClose,
 }: {
   lead: Lead;
-  canEdit: boolean;
   onEdit: () => void;
   onClose: () => void;
 }) {
@@ -134,11 +130,9 @@ function LeadDetails({
           <Button type="button" variant="outline" onClick={onClose}>
             Close
           </Button>
-          {canEdit && (
-            <Button type="button" onClick={onEdit}>
-              <Pencil /> Edit
-            </Button>
-          )}
+          <Button type="button" onClick={onEdit}>
+            <Pencil /> Edit
+          </Button>
         </div>
       </div>
     </div>

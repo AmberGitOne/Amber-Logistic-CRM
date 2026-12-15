@@ -17,10 +17,14 @@ export const leadsService = {
         { email: { contains: search, mode: "insensitive" } },
         { phone: { contains: search } },
         { cargo: { contains: search, mode: "insensitive" } },
+        { origin: { contains: search, mode: "insensitive" } },
+        { destination: { contains: search, mode: "insensitive" } },
       ];
     }
 
-    const [leads, total] = await prisma.$transaction([
+    // Run in parallel, not in a transaction: the database is far away, and a
+    // transaction sends these queries one after another on one connection.
+    const [leads, total] = await Promise.all([
       prisma.lead.findMany({
         where,
         orderBy: { updatedAt: "desc" },
@@ -38,11 +42,7 @@ export const leadsService = {
   },
 
   /** Create a new lead */
-  async create(data: { organizationId: string; body: unknown }, role: string) {
-    // Admin check
-    if (role !== "ADMIN" && role !== "DEVELOPER_ADMIN") {
-      throw new HttpError(403, "Only admins can manage leads");
-    }
+  async create(data: { organizationId: string; body: unknown }) {
 
     const parsed = createLeadInputSchema.safeParse(data.body);
     if (!parsed.success) {
@@ -61,10 +61,7 @@ export const leadsService = {
   },
 
   /** Update a lead */
-  async update(id: string, data: { organizationId: string; body: unknown }, role: string) {
-    if (role !== "ADMIN" && role !== "DEVELOPER_ADMIN") {
-      throw new HttpError(403, "Only admins can manage leads");
-    }
+  async update(id: string, data: { organizationId: string; body: unknown }) {
 
     const existing = await prisma.lead.findFirst({
       where: { id, organizationId: data.organizationId },
@@ -89,10 +86,7 @@ export const leadsService = {
   },
 
   /** Delete a lead */
-  async delete(id: string, organizationId: string, role: string) {
-    if (role !== "ADMIN" && role !== "DEVELOPER_ADMIN") {
-      throw new HttpError(403, "Only admins can manage leads");
-    }
+  async delete(id: string, organizationId: string) {
 
     const existing = await prisma.lead.findFirst({
       where: { id, organizationId },
@@ -107,12 +101,8 @@ export const leadsService = {
   /** Create lead from email thread */
   async fromEmailThread(
     emailThreadId: string,
-    organizationId: string,
-    role: string
+    organizationId: string
   ) {
-    if (role !== "ADMIN" && role !== "DEVELOPER_ADMIN") {
-      throw new HttpError(403, "Only admins can manage leads");
-    }
 
     const thread = await prisma.emailThread.findFirst({
       where: { id: emailThreadId, organizationId },

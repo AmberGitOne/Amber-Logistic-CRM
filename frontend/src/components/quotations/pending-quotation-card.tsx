@@ -16,13 +16,7 @@ import type { QuotationEnquiry } from "@/lib/types";
  * state so the Edit button opens the inline form for just this quote, and
  * saving swaps the displayed figures to the server-confirmed values.
  */
-export function PendingQuotationCard({
-  initial,
-  canDelete,
-}: {
-  initial: QuotationEnquiry;
-  canDelete: boolean;
-}) {
+export function PendingQuotationCard({ initial }: { initial: QuotationEnquiry }) {
   const [quote, setQuote] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -87,7 +81,7 @@ export function PendingQuotationCard({
               <Check className="h-3.5 w-3.5" />
               Approve & Send
             </Button>
-            {canDelete && <DeleteQuotationButton dbId={quote.dbId} enquiryRef={quote.id} />}
+            <DeleteQuotationButton dbId={quote.dbId} enquiryRef={quote.id} />
           </div>
         </div>
       )}

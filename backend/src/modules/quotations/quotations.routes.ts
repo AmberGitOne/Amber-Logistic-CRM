@@ -69,19 +69,15 @@ quotationsRouter.patch(
 );
 
 /**
- * DELETE /api/quotations/:id — permanently delete a quotation (ADMIN /
- * DEVELOPER_ADMIN only). Leads keep existing, just unlinked. The email it
+ * DELETE /api/quotations/:id — permanently delete a quotation (any member
+ * of the org). Leads keep existing, just unlinked. The email it
  * was drafted from goes back to "extracted", so the inbox doesn't show a
  * quote that no longer exists; Re-analyze drafts a fresh one.
  */
 quotationsRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const { organizationId, role } = req.session!;
-    if (role !== "ADMIN" && role !== "DEVELOPER_ADMIN") {
-      throw new HttpError(403, "Only admins can delete quotations");
-    }
-
+    const organizationId = req.session!.organizationId;
     const existing = await prisma.quotation.findFirst({
       where: { id: String(req.params.id), organizationId },
     });
