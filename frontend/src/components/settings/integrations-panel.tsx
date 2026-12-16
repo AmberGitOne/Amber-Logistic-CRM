@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MessageCircle, FileSpreadsheet, Ship, PenTool } from "lucide-react";
 import { IntegrationCard, type FieldDef } from "@/components/settings/integration-card";
+import { WhatsappConnect } from "@/components/settings/whatsapp-connect";
 import type { IntegrationConfig, IntegrationType } from "@/lib/integration-types";
 
 const WHATSAPP_FIELDS: FieldDef[] = [
@@ -110,6 +111,15 @@ export function IntegrationsPanel({
             integration={integration}
             canEdit={canEdit}
             onUpdated={handleUpdated}
+            {...(integration.type === "WHATSAPP"
+              ? {
+                  header: (
+                    <WhatsappConnect integration={integration} canEdit={canEdit} onUpdated={handleUpdated} />
+                  ),
+                  // With the Connect button available, manual setup is the fallback.
+                  fieldsToggleLabel: integration.embeddedSignup ? "Or set up manually (advanced)" : undefined,
+                }
+              : {})}
           />
         );
       })}

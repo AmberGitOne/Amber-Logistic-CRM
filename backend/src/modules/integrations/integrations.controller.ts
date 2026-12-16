@@ -14,7 +14,13 @@ import {
 // frontend never re-displays a saved API key/token in full. The PATCH
 // endpoint still accepts the real value when the user wants to change it;
 // re-submitting the masked placeholder is treated as "leave unchanged".
-const SECRET_FIELD_NAMES = new Set(["accessToken", "apiKey", "webhookVerifyToken", "appSecret"]);
+const SECRET_FIELD_NAMES = new Set([
+  "accessToken",
+  "apiKey",
+  "webhookVerifyToken",
+  "appSecret",
+  "registrationPin",
+]);
 const MASK = "••••••••";
 
 // Minimum fields required to be present before an integration can be
@@ -28,6 +34,31 @@ const REQUIRED_FIELDS_TO_ENABLE: Record<IntegrationType, string[]> = {
 };
 
 const ALL_TYPES: IntegrationType[] = ["WHATSAPP", "TALLY_ERP", "CARRIER_RATES", "ESIGNATURE"];
+
+/** WhatsApp-only extras for the settings card: webhook URL and the Connect button's settings. */
+function whatsappExtras() {
+  return {
+    webhookUrl: `${env.publicApiUrl}/api/whatsapp/webhook`,
+    ...(env.isWhatsappSignupConfigured
+      ? { embeddedSignup: { appId: env.metaAppId, configId: env.metaWhatsappConfigId } }
+      : {}),
+  };
+}
+
+/** An integration row as the settings page receives it (secrets masked). */
+export function toIntegrationResponse(
+  type: IntegrationType,
+  row: { enabled: boolean; config: unknown; updatedAt: Date; connectedBy: string | null } | null | undefined
+) {
+  return {
+    type,
+    enabled: row?.enabled ?? false,
+    config: maskConfig(row?.config ?? {}),
+    updatedAt: row?.updatedAt ?? null,
+    connectedBy: row?.connectedBy ?? null,
+    ...(type === "WHATSAPP" ? whatsappExtras() : {}),
+  };
+}
 
 function maskConfig(config: unknown): Record<string, unknown> {
   if (!config || typeof config !== "object") return {};
@@ -47,18 +78,7 @@ export async function listIntegrations(req: Request, res: Response) {
   const existing = await prisma.integrationConfig.findMany({ where: { organizationId } });
   const byType = new Map(existing.map((i) => [i.type, i]));
 
-  const integrations = ALL_TYPES.map((type) => {
-    const row = byType.get(type);
-    return {
-      type,
-      enabled: row?.enabled ?? false,
-      config: maskConfig(row?.config ?? {}),
-      updatedAt: row?.updatedAt ?? null,
-      connectedBy: row?.connectedBy ?? null,
-      // Where Meta should send incoming messages (Meta app → WhatsApp → Configuration).
-      ...(type === "WHATSAPP" ? { webhookUrl: `${env.publicApiUrl}/api/whatsapp/webhook` } : {}),
-    };
-  });
+  const integrations = ALL_TYPES.map((type) => toIntegrationResponse(type, byType.get(type)));
 
   res.json({ integrations });
 }
@@ -131,14 +151,5 @@ export async function updateIntegration(req: Request, res: Response) {
     },
   });
 
-  res.json({
-    integration: {
-      type: updated.type,
-      enabled: updated.enabled,
-      config: maskConfig(updated.config),
-      updatedAt: updated.updatedAt,
-      connectedBy: updated.connectedBy,
-      ...(updated.type === "WHATSAPP" ? { webhookUrl: `${env.publicApiUrl}/api/whatsapp/webhook` } : {}),
-    },
-  });
+  res.json({ integration: toIntegrationResponse(type, updated) });
 }

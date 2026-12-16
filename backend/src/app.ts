@@ -20,6 +20,7 @@ import { rateCardsRouter } from "@/modules/rate-cards/rate-cards.routes";
 import { aiQuotationRouter } from "@/modules/ai-quotation/ai-quotation.routes";
 import { quotationSettingsRouter } from "@/modules/quotations/quotation-settings.routes";
 import { whatsappWebhookRouter } from "@/modules/whatsapp/whatsapp.webhook";
+import { whatsappConnectionRouter } from "@/modules/whatsapp/whatsapp.connection";
 import { requireAuth } from "@/middleware/auth";
 import { notFoundHandler, errorHandler } from "@/middleware/error-handler";
 
@@ -70,6 +71,7 @@ app.use("/api/integrations", requireAuth, integrationsRouter);
 app.use("/api/rate-cards", requireAuth, rateCardsRouter);
 app.use("/api/ai-quotation", requireAuth, aiQuotationRouter);
 app.use("/api/quotation-settings", requireAuth, quotationSettingsRouter);
+app.use("/api/whatsapp/connection", requireAuth, whatsappConnectionRouter);
 // gmailRouter applies requireAuth itself to all routes EXCEPT the OAuth
 // callback (which Google redirects the browser to directly, with no
 // Authorization header available).

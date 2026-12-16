@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { asyncHandler } from "@/common/async-handler";
+import { env } from "@/config/env";
 import { findOrgByPhoneNumberId, isKnownVerifyToken } from "@/modules/whatsapp/whatsapp.config";
 import {
   queueConversation,
@@ -130,11 +131,13 @@ whatsappWebhookRouter.post(
 
         const org = await findOrgByPhoneNumberId(phoneNumberId);
         if (!org) continue; // not one of ours, or WhatsApp is switched off
-        if (!org.config.appSecret || !hasValidSignature(req.rawBody, signature, org.config.appSecret)) {
+        // Numbers connected with the button are signed with our own Meta app's secret.
+        const appSecret = org.config.appSecret || env.metaAppSecret;
+        if (!appSecret || !hasValidSignature(req.rawBody, signature, appSecret)) {
           // eslint-disable-next-line no-console
           console.warn(
             `[whatsapp] rejected webhook for org ${org.organizationId}: ${
-              org.config.appSecret ? "bad signature" : "App Secret not set in Settings → Integrations"
+              appSecret ? "bad signature" : "App Secret not set in Settings → Integrations"
             }`
           );
           rejected = true;

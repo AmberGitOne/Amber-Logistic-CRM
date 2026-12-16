@@ -11,6 +11,12 @@ export interface WhatsappIntegrationConfig {
   webhookVerifyToken?: string;
   /** Meta app secret, used to check that webhook calls really come from Meta. */
   appSecret?: string;
+  /** Set when connected with the Connect WhatsApp button. */
+  connectedVia?: "embedded_signup";
+  displayPhoneNumber?: string;
+  verifiedName?: string;
+  /** Two-step verification PIN we set when registering the number with the Cloud API. */
+  registrationPin?: string;
 }
 
 /** The enabled WhatsApp integration that owns this Meta phone number id, if any. */

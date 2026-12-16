@@ -35,6 +35,14 @@ export const env = {
     process.env.RENDER_EXTERNAL_URL ??
     `http://localhost:${process.env.PORT ?? 4000}`
   ).replace(/\/+$/, ""),
+  // --- Meta app behind the "Connect WhatsApp" button (Embedded Signup) ---
+  // The same three values work for every CRM deployment.
+  metaAppId: process.env.META_APP_ID ?? "",
+  metaAppSecret: process.env.META_APP_SECRET ?? "",
+  metaWhatsappConfigId: process.env.META_WHATSAPP_CONFIG_ID ?? "",
+  get isWhatsappSignupConfigured() {
+    return Boolean(this.metaAppId && this.metaAppSecret && this.metaWhatsappConfigId);
+  },
   get isGmailConfigured() {
     return Boolean(this.googleClientId && this.googleClientSecret);
   },

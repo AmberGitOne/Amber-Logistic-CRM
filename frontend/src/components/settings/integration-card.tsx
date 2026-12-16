@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -27,6 +27,10 @@ interface IntegrationCardProps {
   integration: IntegrationConfig;
   canEdit: boolean;
   onUpdated: (updated: IntegrationConfig) => void;
+  /** Shown above the fields, e.g. WhatsApp's Connect button. */
+  header?: ReactNode;
+  /** When set, the fields are tucked behind a toggle with this label. */
+  fieldsToggleLabel?: string;
 }
 
 /**
@@ -45,7 +49,10 @@ export function IntegrationCard({
   integration,
   canEdit,
   onUpdated,
+  header,
+  fieldsToggleLabel,
 }: IntegrationCardProps) {
+  const [showFields, setShowFields] = useState(!fieldsToggleLabel);
   const [form, setForm] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     for (const f of fields) {
@@ -127,7 +134,20 @@ export function IntegrationCard({
         </div>
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-        {fields.map((f) => (
+        {header}
+
+        {fieldsToggleLabel && (
+          <button
+            type="button"
+            onClick={() => setShowFields((v) => !v)}
+            aria-expanded={showFields}
+            className="w-fit text-left text-xs font-medium text-primary hover:underline sm:col-span-2"
+          >
+            {showFields ? "Hide manual setup" : fieldsToggleLabel}
+          </button>
+        )}
+
+        {showFields && fields.map((f) => (
           <div key={f.key} className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">{f.label}</label>
             {f.type === "select" ? (
@@ -156,7 +176,7 @@ export function IntegrationCard({
           </div>
         ))}
 
-        {integration.webhookUrl && (
+        {showFields && integration.webhookUrl && (
           <div className="space-y-1.5 sm:col-span-2">
             <label className="text-xs font-medium text-muted-foreground">
               Webhook Callback URL (paste into your Meta app, subscribe to &quot;messages&quot;)
@@ -172,7 +192,7 @@ export function IntegrationCard({
           </div>
         )}
 
-        {canEdit && (
+        {canEdit && showFields && (
           <div className="flex items-center justify-end gap-2 pt-1 sm:col-span-2">
             {status === "saved" && (
               <span className="mr-auto flex items-center gap-1.5 text-sm font-medium text-success">
