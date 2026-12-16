@@ -9,6 +9,8 @@ export const LEAD_STATUS_LABELS = {
 
 export type LeadStatus = keyof typeof LEAD_STATUS_LABELS;
 
+export const LEAD_SOURCE_LABELS = { EMAIL: "Email", WHATSAPP: "WhatsApp", MANUAL: "Manual" } as const;
+
 export const LEAD_MODE_LABELS = { SEA: "Sea", AIR: "Air", ROAD: "Road" } as const;
 
 export const LEAD_CONTAINER_LABELS = { FT20: "20ft", FT40: "40ft", FT40_HC: "40ft HC" } as const;
@@ -30,7 +32,7 @@ export interface Lead {
   targetShipmentDate: string | null;
   value: number | null;
   status: LeadStatus;
-  source: "EMAIL" | "MANUAL";
+  source: keyof typeof LEAD_SOURCE_LABELS;
   notes: string | null;
   createdAt: string;
   emailThread: { id: string; subject: string } | null;

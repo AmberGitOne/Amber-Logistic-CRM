@@ -8,7 +8,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { LeadDialog } from "@/components/leads/lead-dialog";
-import { LEAD_STATUS_LABELS, type Lead, type LeadStatus } from "@/lib/lead-types";
+import { LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, type Lead, type LeadStatus } from "@/lib/lead-types";
 
 /** Matches the backend's 2-minute mailbox check. */
 const LIST_REFRESH_MS = 2 * 60 * 1000;
@@ -209,7 +209,7 @@ export default function LeadsList() {
                   <Badge variant={STATUS_VARIANT[lead.status]}>{LEAD_STATUS_LABELS[lead.status]}</Badge>
                 </td>
                 <td className="px-5 py-3">
-                  <Badge variant="outline">{lead.source === "EMAIL" ? "Email" : "Manual"}</Badge>
+                  <Badge variant="outline">{LEAD_SOURCE_LABELS[lead.source]}</Badge>
                 </td>
                 <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-2">

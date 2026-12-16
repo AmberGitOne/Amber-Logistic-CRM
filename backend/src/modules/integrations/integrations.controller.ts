@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/config/prisma";
+import { env } from "@/config/env";
 import { HttpError } from "@/middleware/error-handler";
 import {
   integrationTypeSchema,
@@ -13,7 +14,7 @@ import {
 // frontend never re-displays a saved API key/token in full. The PATCH
 // endpoint still accepts the real value when the user wants to change it;
 // re-submitting the masked placeholder is treated as "leave unchanged".
-const SECRET_FIELD_NAMES = new Set(["accessToken", "apiKey", "webhookVerifyToken"]);
+const SECRET_FIELD_NAMES = new Set(["accessToken", "apiKey", "webhookVerifyToken", "appSecret"]);
 const MASK = "••••••••";
 
 // Minimum fields required to be present before an integration can be
@@ -54,6 +55,8 @@ export async function listIntegrations(req: Request, res: Response) {
       config: maskConfig(row?.config ?? {}),
       updatedAt: row?.updatedAt ?? null,
       connectedBy: row?.connectedBy ?? null,
+      // Where Meta should send incoming messages (Meta app → WhatsApp → Configuration).
+      ...(type === "WHATSAPP" ? { webhookUrl: `${env.publicApiUrl}/api/whatsapp/webhook` } : {}),
     };
   });
 
@@ -135,6 +138,7 @@ export async function updateIntegration(req: Request, res: Response) {
       config: maskConfig(updated.config),
       updatedAt: updated.updatedAt,
       connectedBy: updated.connectedBy,
+      ...(updated.type === "WHATSAPP" ? { webhookUrl: `${env.publicApiUrl}/api/whatsapp/webhook` } : {}),
     },
   });
 }

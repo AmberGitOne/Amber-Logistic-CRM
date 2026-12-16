@@ -16,6 +16,7 @@ const whatsappConfigSchema = z.object({
   businessAccountId: z.string().trim().max(64).optional(),
   accessToken: z.string().trim().max(2000).optional(),
   webhookVerifyToken: z.string().trim().max(200).optional(),
+  appSecret: z.string().trim().max(200).optional(),
 });
 
 const tallyConfigSchema = z.object({

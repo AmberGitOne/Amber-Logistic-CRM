@@ -156,6 +156,15 @@ export function IntegrationCard({
           </div>
         ))}
 
+        {integration.webhookUrl && (
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="text-xs font-medium text-muted-foreground">
+              Webhook Callback URL (paste into your Meta app, subscribe to &quot;messages&quot;)
+            </label>
+            <Input readOnly value={integration.webhookUrl} onFocus={(e) => e.target.select()} />
+          </div>
+        )}
+
         {errorMessage && (
           <div className="flex items-center gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2.5 text-sm text-danger sm:col-span-2">
             <AlertCircle className="h-4 w-4 shrink-0" />

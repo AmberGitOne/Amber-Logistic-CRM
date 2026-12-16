@@ -19,6 +19,7 @@ import { gmailRouter } from "@/modules/gmail/gmail.routes";
 import { rateCardsRouter } from "@/modules/rate-cards/rate-cards.routes";
 import { aiQuotationRouter } from "@/modules/ai-quotation/ai-quotation.routes";
 import { quotationSettingsRouter } from "@/modules/quotations/quotation-settings.routes";
+import { whatsappWebhookRouter } from "@/modules/whatsapp/whatsapp.webhook";
 import { requireAuth } from "@/middleware/auth";
 import { notFoundHandler, errorHandler } from "@/middleware/error-handler";
 
@@ -32,7 +33,16 @@ app.use(
 );
 // Default express.json() limit is ~100 KB, too small for base64 logo/signature
 // images (max ~500 KB and ~300 KB of image data, which become ~1.3x larger).
-app.use(express.json({ limit: "2mb" }));
+app.use(
+  express.json({
+    limit: "2mb",
+    // WhatsApp webhooks are signed over the exact bytes Meta sent.
+    verify: (req, _res, buf) => {
+      const request = req as express.Request;
+      if (request.originalUrl?.startsWith("/api/whatsapp/")) request.rawBody = buf;
+    },
+  })
+);
 app.use(cookieParser());
 
 app.get("/api/health", (_req, res) => {
@@ -41,6 +51,8 @@ app.get("/api/health", (_req, res) => {
 
 // Public: login/logout/me (me requires a valid session itself)
 app.use("/api/auth", authRouter);
+// Public: Meta's WhatsApp webhook (checked by signature instead of login)
+app.use("/api/whatsapp", whatsappWebhookRouter);
 
 // Protected: everything else requires a valid session cookie
 app.use("/api/dashboard", requireAuth, dashboardRouter);

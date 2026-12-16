@@ -54,6 +54,7 @@ model Organization {
   aiQuotationRequests AiQuotationRequest[]
   quotationSettings   QuotationSettings?
   leads               Lead[]
+  whatsappMessages    WhatsappMessage[]
 
   @@map("organizations")
 }
@@ -209,6 +210,7 @@ enum LeadStatus {
 enum LeadSource {
   EMAIL
   MANUAL
+  WHATSAPP
 }
 
 enum ActivityType {
@@ -495,6 +497,47 @@ model Lead {
   @@index([organizationId, source])
   @@index([organizationId, nextFollowUp])
   @@map("leads")
+}
+
+/// An inbound WhatsApp message, received through the Meta Cloud API webhook.
+/// The AI reads a sender's recent messages together (as one conversation),
+/// adds the sender to Leads if it's an enquiry, and drafts a quotation if
+/// they asked for one.
+model WhatsappMessage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  /// Meta's message id ("wamid..."); Meta retries webhooks, so this dedupes.
+  waMessageId String  @unique
+  /// Sender's number in international format, e.g. "+919876543210".
+  fromPhone   String
+  /// The sender's WhatsApp profile name, when Meta provides one.
+  fromName    String?
+  /// Meta's message type: text, image, document, interactive, ...
+  type        String
+  /// Text, caption, or button/list reply title; null for media without a caption.
+  body        String?  @db.Text
+  mediaId       String?
+  mediaMimeType String?
+  mediaFilename String?
+  receivedAt  DateTime
+
+  /// Set once the AI has read this message (alone or as part of the conversation).
+  analyzedAt   DateTime?
+  isEnquiry    Boolean?
+  isQuotationRequest Boolean?
+  aiResult     Json?
+  errorMessage String?  @db.Text
+  leadId       String?
+  quotationId  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, fromPhone, receivedAt])
+  @@index([organizationId, analyzedAt])
+  @@map("whatsapp_messages")
 }
 
 // ---------------------------------------------------------------------------

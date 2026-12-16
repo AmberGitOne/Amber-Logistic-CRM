@@ -8,6 +8,7 @@ import { formatDate, formatNumber } from "@/lib/utils";
 import {
   LEAD_CONTAINER_LABELS,
   LEAD_MODE_LABELS,
+  LEAD_SOURCE_LABELS,
   LEAD_STATUS_LABELS,
   type Lead,
 } from "@/lib/lead-types";
@@ -90,9 +91,19 @@ function LeadDetails({
           </Detail>
           <Detail label="Phone">
             {lead.phone && (
-              <a href={`tel:${lead.phone}`} className="text-primary hover:underline">
-                {lead.phone}
-              </a>
+              <span className="flex flex-wrap gap-x-3">
+                <a href={`tel:${lead.phone}`} className="text-primary hover:underline">
+                  {lead.phone}
+                </a>
+                <a
+                  href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  Open in WhatsApp
+                </a>
+              </span>
             )}
           </Detail>
           <Detail label="Status">{LEAD_STATUS_LABELS[lead.status]}</Detail>
@@ -109,7 +120,7 @@ function LeadDetails({
           </Detail>
           <Detail label="Cargo">{lead.cargo}</Detail>
           <Detail label="Incoterms">{lead.incoterms}</Detail>
-          <Detail label="Source">{lead.source === "EMAIL" ? "Email" : "Manual"}</Detail>
+          <Detail label="Source">{LEAD_SOURCE_LABELS[lead.source]}</Detail>
           <Detail label="Added on">{formatDate(lead.createdAt)}</Detail>
           {lead.emailThread && (
             <Detail label="Email subject" wide>

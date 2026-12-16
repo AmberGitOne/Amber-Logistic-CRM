@@ -26,6 +26,15 @@ export const env = {
     process.env.GOOGLE_REDIRECT_URI ?? "http://localhost:4000/api/gmail/oauth/callback",
   /** Minutes between background mailbox checks; 0 turns them off. */
   gmailPollMinutes: Number(process.env.GMAIL_POLL_MINUTES || 2),
+  /**
+   * Public address of this backend, shown in Settings as the WhatsApp
+   * webhook URL. Render provides RENDER_EXTERNAL_URL automatically.
+   */
+  publicApiUrl: (
+    process.env.PUBLIC_API_URL ??
+    process.env.RENDER_EXTERNAL_URL ??
+    `http://localhost:${process.env.PORT ?? 4000}`
+  ).replace(/\/+$/, ""),
   get isGmailConfigured() {
     return Boolean(this.googleClientId && this.googleClientSecret);
   },

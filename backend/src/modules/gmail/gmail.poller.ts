@@ -2,6 +2,7 @@ import { prisma } from "@/config/prisma";
 import { env } from "@/config/env";
 import * as gmailService from "@/modules/gmail/gmail.service";
 import { queueAnalysis } from "@/modules/ai-quotation/ai-quotation.service";
+import { recoverUnreadWhatsapp } from "@/modules/whatsapp/whatsapp.inbound.service";
 
 /** Short delay so restarts settle before the first check. */
 const FIRST_CHECK_DELAY_MS = 15_000;
@@ -65,6 +66,15 @@ async function recoverUnfinished(organizationId: string) {
 }
 
 async function checkAllMailboxes() {
+  // WhatsApp messages arrive by webhook; this only retries ones never read.
+  try {
+    await recoverUnreadWhatsapp();
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error("[whatsapp] recovery failed:", err instanceof Error ? err.message : err);
+  }
+
+  if (!env.isGmailConfigured) return;
   const accounts = await prisma.gmailAccount.findMany({ select: { organizationId: true } });
   for (const { organizationId } of accounts) {
     // One org's expired Gmail access must not stop the others.
@@ -80,9 +90,12 @@ async function checkAllMailboxes() {
   }
 }
 
-/** Checks every connected mailbox on a timer, so new enquiries are captured with no one logged in. */
+/**
+ * Checks every connected mailbox on a timer, so new enquiries are captured
+ * with no one logged in, and retries unread WhatsApp messages.
+ */
 export function startGmailPoller() {
-  if (!env.isGmailConfigured || !(env.gmailPollMinutes > 0)) return;
+  if (!(env.gmailPollMinutes > 0)) return;
 
   // Re-armed only after a check finishes, so slow checks never overlap.
   const schedule = (delayMs: number) =>
@@ -98,5 +111,5 @@ export function startGmailPoller() {
 
   schedule(FIRST_CHECK_DELAY_MS);
   // eslint-disable-next-line no-console
-  console.log(`📬 Checking Gmail for new enquiries every ${env.gmailPollMinutes} min`);
+  console.log(`📬 Checking for new enquiries every ${env.gmailPollMinutes} min`);
 }

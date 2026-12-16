@@ -18,6 +18,7 @@ export interface ExtractedQuotationRequirements {
   contactName: string | null;
   contactCompany: string | null;
   contactPhone: string | null;
+  contactEmail: string | null;
 
   origin: string | null;
   destination: string | null;
@@ -61,6 +62,11 @@ const RESPONSE_SCHEMA = {
       description:
         "The sender's own phone/mobile/WhatsApp number exactly as written (prefer mobile if several), including country code if given. Null if not stated. Never use a number belonging to the recipient or found only in quoted earlier messages from someone else.",
     },
+    contactEmail: {
+      type: ["string", "null"],
+      description:
+        "An email address the customer gives for themselves in the message text, or null. For emails, null unless it differs from the From address.",
+    },
     origin: { type: ["string", "null"], description: "Origin port/city, or null if not stated/not applicable." },
     destination: { type: ["string", "null"], description: "Destination port/city, or null if not stated." },
     containers: { type: ["integer", "null"], description: "Number of containers/shipments requested, or null." },
@@ -100,6 +106,7 @@ const RESPONSE_SCHEMA = {
     "contactName",
     "contactCompany",
     "contactPhone",
+    "contactEmail",
     "origin",
     "destination",
     "containers",
@@ -114,12 +121,14 @@ const RESPONSE_SCHEMA = {
   ],
 } as const;
 
-const SYSTEM_PROMPT = `You are an AI assistant for a freight forwarding / logistics company's email inbox.
-For every incoming email, you do two things in one pass:
+const SYSTEM_PROMPT = `You are an AI assistant for a freight forwarding / logistics company's inbox, which receives both emails and WhatsApp chats.
+For every incoming email or WhatsApp conversation, you do two things in one pass:
 
 1. CLASSIFY: Decide whether the sender is requesting a freight/shipping quotation (asking "what's your rate", "please quote", "send me a price for shipping X containers from A to B", etc.). Emails about invoices, payments, container tracking, detention/demurrage, POD, complaints, or general chit-chat are NOT quotation requests. Separately decide whether it is a sales enquiry: every quotation request is one, and so is a customer's general question about our services, routes or pricing, even without a specific quote request.
 
 2. EXTRACT (only meaningful if it IS a quotation request or sales enquiry): Pull out the sender's contact details (name, company, phone number — often in the signature) and the shipment requirements — origin, destination, container count/type or cargo weight, mode of transport, cargo description, incoterms, target ship date, and any special handling requirements. Read any attached documents (rate request forms, packing lists, cargo manifests, etc.) as part of this — attachments often contain the actual shipment specs referenced only briefly in the email body.
+
+For a WhatsApp conversation you get the customer's recent messages, oldest first. Judge the conversation as a whole (details are often spread over several short messages), giving most weight to the newest messages. Attachments may include images, PDFs and voice notes — listen to voice notes too. On WhatsApp the sender's phone number is given separately, so contactPhone is only needed if they share a different number.
 
 Be conservative: if information isn't stated or reasonably inferable, use null rather than guessing. Respond ONLY with the JSON object matching the provided schema.`;
 
@@ -132,9 +141,13 @@ Be conservative: if information isn't stated or reasonably inferable, use null r
  * leave the AiQuotationRequest row in PENDING rather than crashing sync.
  */
 export async function classifyAndExtract(params: {
-  subject: string;
+  channel: "email" | "whatsapp";
+  /** Email subject; not used for WhatsApp. */
+  subject?: string;
+  /** Email body, or the WhatsApp conversation transcript. */
   bodyText: string;
-  fromEmail: string;
+  /** Sender's email address, or "Name (+phone)" for WhatsApp. */
+  from: string;
   attachments?: GeminiAttachmentInput[];
 }): Promise<ExtractedQuotationRequirements | null> {
   const ai = getGeminiClient();
@@ -142,19 +155,30 @@ export async function classifyAndExtract(params: {
 
   const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
     {
-      text: [
-        `From: ${params.fromEmail}`,
-        `Subject: ${params.subject}`,
-        "",
-        "Body:",
-        params.bodyText || "(empty body)",
-      ].join("\n"),
+      text:
+        params.channel === "whatsapp"
+          ? [
+              "Channel: WhatsApp",
+              `From: ${params.from}`,
+              "",
+              "Conversation (oldest first):",
+              params.bodyText || "(no text)",
+            ].join("\n")
+          : [
+              "Channel: Email",
+              `From: ${params.from}`,
+              `Subject: ${params.subject ?? ""}`,
+              "",
+              "Body:",
+              params.bodyText || "(empty body)",
+            ].join("\n"),
     },
   ];
 
-  // Only forward document/image types Gemini can actually read natively —
-  // skip anything else (e.g. .zip, .exe) rather than sending unusable bytes.
-  const READABLE_MIME_PREFIXES = ["application/pdf", "image/", "text/"];
+  // Only forward types Gemini can actually read natively (documents, images,
+  // voice notes) — skip anything else (e.g. .zip, .exe) rather than sending
+  // unusable bytes.
+  const READABLE_MIME_PREFIXES = ["application/pdf", "image/", "text/", "audio/"];
   for (const att of params.attachments ?? []) {
     if (!READABLE_MIME_PREFIXES.some((p) => att.mimeType.startsWith(p))) continue;
     parts.push({ inlineData: { data: att.data, mimeType: att.mimeType } });

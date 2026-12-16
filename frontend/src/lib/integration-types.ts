@@ -11,4 +11,6 @@ export interface IntegrationConfig {
   config: Record<string, unknown>;
   updatedAt: string | null;
   connectedBy: string | null;
+  /** WhatsApp only: the URL to paste into the Meta app's webhook settings. */
+  webhookUrl?: string;
 }

@@ -15,6 +15,12 @@ const WHATSAPP_FIELDS: FieldDef[] = [
     type: "password",
     placeholder: "any-random-string",
   },
+  {
+    key: "appSecret",
+    label: "App Secret (for incoming messages)",
+    type: "password",
+    placeholder: "Meta app → App settings → Basic",
+  },
 ];
 
 const TALLY_FIELDS: FieldDef[] = [
@@ -52,7 +58,8 @@ const INTEGRATION_META: Record<
   WHATSAPP: {
     icon: MessageCircle,
     title: "WhatsApp Business API",
-    description: "Automatic milestone updates and exception alerts to customers",
+    description:
+      "Milestone updates to customers, and incoming enquiries turned into leads and AI quotations",
     fields: WHATSAPP_FIELDS,
   },
   TALLY_ERP: {

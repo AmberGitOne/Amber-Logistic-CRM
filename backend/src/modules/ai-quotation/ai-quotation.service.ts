@@ -2,7 +2,7 @@ import { prisma } from "@/config/prisma";
 import * as gmailService from "@/modules/gmail/gmail.service";
 import { classifyAndExtract } from "@/modules/ai-quotation/gemini.service";
 import { captureLeadFromEmail } from "@/modules/leads/lead-capture.service";
-import { matchRateCard } from "@/modules/rate-cards/rate-card-matcher";
+import { draftAiQuotation, noRateCardNote } from "@/modules/ai-quotation/draft-quotation";
 import type { ContainerType, ShipmentMode } from "@prisma/client";
 
 /**
@@ -60,9 +60,10 @@ export async function analyzeThread(organizationId: string, emailThreadId: strin
     }
 
     const result = await classifyAndExtract({
+      channel: "email",
       subject: thread.subject,
       bodyText,
-      fromEmail: thread.fromEmail,
+      from: thread.fromEmail,
       attachments: geminiAttachments,
     });
 
@@ -139,60 +140,32 @@ async function draftQuotationFromExtraction(organizationId: string, emailThreadI
   });
   if (!request) return;
 
-  const mode: ShipmentMode = request.extractedMode ?? "SEA";
-  const match = await matchRateCard(organizationId, {
+  const drafted = await draftAiQuotation(organizationId, {
+    customerName: request.emailThread.fromName ?? request.emailThread.fromEmail,
+    customerLookupName: request.emailThread.fromName,
+    channel: "EMAIL",
+    receivedAt: request.emailThread.lastMessageAt,
     origin: request.extractedOrigin ?? "",
     destination: request.extractedDestination ?? "",
-    mode,
+    mode: request.extractedMode,
     containerType: request.extractedContainerType,
     containers: request.extractedContainers,
+    cargo: request.extractedCargo,
+    aiConfidence: ((request.classificationConfidence ?? 0) + (request.extractionConfidence ?? 0)) / 2,
   });
 
-  if (!match) {
+  if (!drafted) {
     await prisma.aiQuotationRequest.update({
       where: { emailThreadId },
       data: {
         status: "NEEDS_RATE_CARD",
-        pricingNote: `No rate card row matches ${request.extractedOrigin} → ${request.extractedDestination}. Add one in Settings → Rate Card.`,
+        pricingNote: noRateCardNote(request.extractedOrigin, request.extractedDestination),
       },
     });
     return;
   }
 
-  const enquiryRef = `ENQ-AI-${Date.now().toString(36).toUpperCase()}`;
-  const customer = await prisma.customer.findFirst({
-    where: {
-      organizationId,
-      name: { contains: request.emailThread.fromName ?? "__none__", mode: "insensitive" },
-    },
-  });
-
-  const quotation = await prisma.quotation.create({
-    data: {
-      organizationId,
-      customerId: customer?.id,
-      enquiryRef,
-      customerName: request.emailThread.fromName ?? request.emailThread.fromEmail,
-      channel: "EMAIL",
-      origin: request.extractedOrigin ?? "",
-      destination: request.extractedDestination ?? "",
-      containers: request.extractedContainers ?? 1,
-      containerType: request.extractedContainerType ?? "FT40",
-      cargo: request.extractedCargo ?? "General cargo",
-      receivedAt: request.emailThread.lastMessageAt,
-      status: "AI_DRAFTING",
-      aiConfidence: Math.round(
-        ((request.classificationConfidence ?? 0) + (request.extractionConfidence ?? 0)) / 2
-      ),
-      baseRate: match.baseRate,
-      fuelSurcharge: match.fuelSurcharge,
-      portCharges: match.portCharges,
-      margin: match.margin,
-      totalQuote: match.total,
-      salesRep: "AI Agent",
-    },
-  });
-
+  const { quotation, match } = drafted;
   await prisma.aiQuotationRequest.update({
     where: { emailThreadId },
     data: {
@@ -207,15 +180,6 @@ async function draftQuotationFromExtraction(organizationId: string, emailThreadI
       pricingNote: null, // clear any stale "no rate card match" note from a previous attempt
     },
   });
-
-  await prisma.activityItem.create({
-    data: {
-      organizationId,
-      type: "QUOTATION",
-      message: `AI drafted quote ${enquiryRef} for ${quotation.customerName} (${quotation.origin} → ${quotation.destination}) from an email enquiry`,
-      actor: "AI Agent",
-    },
-  });
 }
 
 function stripHtml(html: string): string {
@@ -227,31 +191,46 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-/** Gap between analyses — keeps us under Gemini's free-tier 15 requests/minute. */
+/** Gap between AI calls — keeps us under Gemini's free-tier 15 requests/minute. */
 const ANALYSIS_GAP_MS = 4_500;
 
-/** Tail of the analysis queue; each queued thread chains onto it. */
+/** Tail of the AI queue; each queued task chains onto it. */
 let analysisQueue: Promise<void> = Promise.resolve();
-/** Threads waiting or running, so one can't be queued twice. */
-const queuedThreadIds = new Set<string>();
+/** Keys of tasks waiting to run, and of tasks running. */
+const waitingKeys = new Set<string>();
+const runningKeys = new Set<string>();
 
 /**
- * Fire-and-forget entry point used by Gmail sync: queues analysis for a
- * batch of thread ids without blocking the sync response. Threads run one
- * at a time — analyzing a whole sync at once exceeds the Gmail and Gemini
- * per-minute limits, leaving most threads FAILED. Errors are swallowed here
- * too (they're already captured per-thread in the DB row).
+ * Runs AI tasks (email and WhatsApp analysis) one at a time, spaced out —
+ * running a whole sync at once exceeds the Gmail and Gemini per-minute
+ * limits. A task whose key is already waiting is skipped: when the waiting
+ * one runs, it reads the latest data anyway. One whose key is running is
+ * skipped too, unless `whileRunning` says a second run is safe. Tasks must
+ * record their own errors; anything thrown here is swallowed.
  */
+export function enqueueAiTask(
+  key: string,
+  task: () => Promise<void>,
+  options: { whileRunning?: boolean } = {}
+) {
+  if (waitingKeys.has(key) || (runningKeys.has(key) && !options.whileRunning)) return;
+  waitingKeys.add(key);
+  analysisQueue = analysisQueue
+    .then(() => {
+      waitingKeys.delete(key);
+      runningKeys.add(key);
+      return task();
+    })
+    .catch(() => {
+      // recorded by the task itself
+    })
+    .finally(() => runningKeys.delete(key))
+    .then(() => new Promise((resolve) => setTimeout(resolve, ANALYSIS_GAP_MS)));
+}
+
+/** Fire-and-forget entry point used by Gmail sync: queues analysis of each thread. */
 export function queueAnalysis(organizationId: string, emailThreadIds: string[]) {
   for (const id of emailThreadIds) {
-    if (queuedThreadIds.has(id)) continue;
-    queuedThreadIds.add(id);
-    analysisQueue = analysisQueue
-      .then(() => analyzeThread(organizationId, id))
-      .catch(() => {
-        // already recorded on the AiQuotationRequest row inside analyzeThread
-      })
-      .finally(() => queuedThreadIds.delete(id))
-      .then(() => new Promise((resolve) => setTimeout(resolve, ANALYSIS_GAP_MS)));
+    enqueueAiTask(`email:${id}`, () => analyzeThread(organizationId, id));
   }
 }
